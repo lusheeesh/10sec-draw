@@ -6,7 +6,11 @@
     <title>10-Second Drawing Challenge</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap');
+
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
 
         body {
             font-family: 'Nunito', sans-serif;
@@ -40,31 +44,47 @@
 </head>
 <body class="min-h-screen flex flex-col text-slate-800">
 
-    <header class="w-full p-4 text-center">
+    <header class="w-full max-w-3xl mx-auto p-4 relative flex flex-col items-center justify-center">
+        <button id="soundToggleBtn" type="button" aria-label="Toggle sound effects" title="Toggle Sound Effects" class="absolute right-4 top-4 bg-white border-2 border-slate-200 hover:border-slate-300 text-slate-600 p-2.5 rounded-xl shadow-sm transition-all">
+            <svg id="soundOnIcon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+            </svg>
+            <svg id="soundOffIcon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 hidden text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6" />
+            </svg>
+        </button>
+
         <h1 class="text-3xl md:text-4xl font-black text-green-600 drop-shadow-sm tracking-tight">
-            ⏱️ 10-Second Sketch
+            10-Second Sketch
         </h1>
         <p class="text-slate-500 font-bold mt-1">Ready, Set, Draw!</p>
     </header>
 
     <main class="flex-grow flex flex-col items-center w-full max-w-3xl mx-auto px-4 pb-12">
 
-        <div class="w-full flex justify-between items-end mb-3 px-2">
-            <div class="flex flex-col">
+        <div class="w-full flex justify-between items-end mb-3 px-2 gap-4">
+            <div class="flex flex-col min-w-0">
                 <span class="text-sm font-bold text-slate-400 uppercase tracking-wider">Draw:</span>
-                <span id="promptDisplay" class="text-2xl md:text-3xl font-black text-slate-800 leading-none">???</span>
+                <span id="promptDisplay" class="text-2xl md:text-3xl font-black text-slate-800 leading-tight truncate">???</span>
             </div>
-            <div class="flex flex-col items-end">
+            <div class="flex flex-col items-end shrink-0">
                 <span class="text-sm font-bold text-slate-400 uppercase tracking-wider">Time:</span>
-                <span id="timerDisplay" class="text-3xl md:text-4xl font-black text-green-500 leading-none transition-colors duration-300">10s</span>
+                <span id="timerDisplay" class="text-3xl md:text-4xl font-black text-green-500 leading-none tabular-nums transition-colors duration-200">10.0s</span>
             </div>
         </div>
 
         <div class="relative w-full aspect-[4/3] md:aspect-[16/9] bg-white rounded-2xl overflow-hidden border-4 border-slate-200" id="canvasContainer">
-            <canvas id="drawingCanvas" class="w-full h-full cursor-crosshair"></canvas>
+            <!-- Smooth sub-second progress bar -->
+            <div class="absolute top-0 left-0 right-0 h-2 bg-slate-100 z-20 pointer-events-none">
+                <div id="timerBar" class="h-full w-full bg-green-500 origin-left transition-colors duration-200"></div>
+            </div>
 
-            <div id="startOverlay" class="absolute inset-0 bg-white/80 backdrop-blur-sm flex flex-col items-center justify-center z-10 transition-opacity duration-300">
-                <button id="startBtn" class="bg-green-500 hover:bg-green-600 text-white text-xl md:text-2xl font-black py-4 px-8 rounded-full shadow-[0_6px_0_#16a34a] hover:shadow-[0_4px_0_#16a34a] hover:translate-y-[2px] transition-all animate-pulse-fast">
+            <canvas id="drawingCanvas" class="w-full h-full cursor-crosshair block"></canvas>
+
+            <div id="startOverlay" class="absolute inset-0 bg-white/85 backdrop-blur-sm flex flex-col items-center justify-center z-10 transition-opacity duration-300">
+                <button id="startBtn" type="button" class="bg-green-500 hover:bg-green-600 text-white text-xl md:text-2xl font-black py-4 px-8 rounded-full shadow-[0_6px_0_#16a34a] hover:shadow-[0_4px_0_#16a34a] hover:translate-y-[2px] transition-all animate-pulse-fast">
                     Start Challenge!
                 </button>
                 <p class="mt-4 text-slate-600 font-bold text-center px-6">You will have exactly 10 seconds.<br>No undo. No eraser. Good luck.</p>
@@ -73,30 +93,59 @@
             <div id="endedOverlay" class="absolute inset-0 bg-slate-900/5 z-10 hidden pointer-events-none transition-opacity duration-300"></div>
         </div>
 
-        <div id="postGameControls" class="w-full mt-6 hidden flex-col sm:flex-row gap-4 justify-center pop-in">
-            <button id="downloadBtn" class="flex-1 bg-white border-2 border-slate-200 hover:border-slate-300 text-slate-700 font-bold py-3 px-6 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-                Save PNG
-            </button>
-            <button id="aiGuessBtn" class="flex-1 bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-6 rounded-xl shadow-[0_4px_0_#4338ca] hover:shadow-[0_2px_0_#4338ca] hover:translate-y-[2px] transition-all flex items-center justify-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/></svg>
-                Let AI Judge
-            </button>
-            <button id="restartBtn" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 px-6 rounded-xl shadow-[0_4px_0_#0f172a] hover:shadow-[0_2px_0_#0f172a] hover:translate-y-[2px] transition-all flex items-center justify-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-                Play Again
-            </button>
+        <div id="postGameControls" class="w-full mt-6 hidden flex-col gap-3 pop-in">
+            <!-- Share card mode toggle -->
+            <div class="flex items-center justify-center">
+                <div class="inline-flex bg-white border-2 border-slate-200 rounded-xl p-1 shadow-sm">
+                    <button id="cardModeMysteryBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold bg-slate-800 text-white transition-all">
+                        Card: Guess What I Drew?!
+                    </button>
+                    <button id="cardModeRevealBtn" type="button" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold text-slate-600 hover:text-slate-900 transition-all">
+                        Card: Reveal Prompt
+                    </button>
+                </div>
+            </div>
+
+            <div class="w-full flex flex-col sm:flex-row gap-3 justify-center">
+                <button id="shareBtn" type="button" class="hidden flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-5 rounded-xl shadow-[0_4px_0_#059669] hover:shadow-[0_2px_0_#059669] hover:translate-y-[2px] transition-all items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+                    </svg>
+                    Share
+                </button>
+                <button id="downloadBtn" type="button" class="flex-1 bg-white border-2 border-slate-200 hover:border-slate-300 text-slate-700 font-bold py-3 px-5 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    Save PNG
+                </button>
+                <button id="aiGuessBtn" type="button" class="flex-1 bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-5 rounded-xl shadow-[0_4px_0_#4338ca] hover:shadow-[0_2px_0_#4338ca] hover:translate-y-[2px] transition-all flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/>
+                    </svg>
+                    Let AI Judge
+                </button>
+                <button id="restartBtn" type="button" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white font-bold py-3 px-5 rounded-xl shadow-[0_4px_0_#0f172a] hover:shadow-[0_2px_0_#0f172a] hover:translate-y-[2px] transition-all flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    Play Again
+                </button>
+            </div>
         </div>
 
         <div id="aiResponseContainer" class="w-full mt-6 hidden pop-in">
             <div class="bg-indigo-50 border-2 border-indigo-100 rounded-2xl p-6 md:p-8 relative w-full">
 
                 <div class="absolute -top-3 left-6 bg-indigo-500 text-white text-xs font-bold px-4 py-1 rounded-full uppercase tracking-wide shadow-sm">
-                    🤖 AI Judge
+                    AI Judge
                 </div>
 
                 <div id="aiLoading" class="hidden flex-col items-center text-indigo-400 font-bold py-8 text-center gap-4 animate-pulse">
-                    <div class="text-5xl">🎨</div>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 animate-spin text-indigo-500" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                    </svg>
                     The judge is examining your masterpiece...
                 </div>
 
@@ -193,30 +242,50 @@
             "a top hat", "a magnifying glass with a footprint"
         ];
 
+        const DURATION_MS = 10000;
+
+        let promptBag = [];
+        let lastPlayedPrompt = "";
         let currentPrompt = "";
-        let timeLeft = 10;
-        let timerInterval = null;
+
+        let roundStartTime = 0;
+        let timerRafId = null;
+        let lastTickStep = null;
+
         let isDrawing = false;
         let gameState = 'initial';
 
         let currentRating = null;
         let currentReview = "";
         let ratingIsProvisional = false;
+        let revealPromptOnCard = false;
+
+        let soundEnabled = localStorage.getItem('sketch_sfx_enabled') !== 'false';
+        let audioCtx = null;
 
         const canvas = document.getElementById('drawingCanvas');
         const ctx = canvas.getContext('2d');
         const canvasContainer = document.getElementById('canvasContainer');
         const promptDisplay = document.getElementById('promptDisplay');
         const timerDisplay = document.getElementById('timerDisplay');
+        const timerBar = document.getElementById('timerBar');
 
         const startOverlay = document.getElementById('startOverlay');
         const endedOverlay = document.getElementById('endedOverlay');
 
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const soundOnIcon = document.getElementById('soundOnIcon');
+        const soundOffIcon = document.getElementById('soundOffIcon');
+
         const startBtn = document.getElementById('startBtn');
+        const shareBtn = document.getElementById('shareBtn');
         const downloadBtn = document.getElementById('downloadBtn');
         const aiGuessBtn = document.getElementById('aiGuessBtn');
         const restartBtn = document.getElementById('restartBtn');
         const postGameControls = document.getElementById('postGameControls');
+
+        const cardModeMysteryBtn = document.getElementById('cardModeMysteryBtn');
+        const cardModeRevealBtn = document.getElementById('cardModeRevealBtn');
 
         const aiResponseContainer = document.getElementById('aiResponseContainer');
         const aiLoading = document.getElementById('aiLoading');
@@ -225,25 +294,170 @@
         const aiScoreLabel = document.getElementById('aiScoreLabel');
         const aiText = document.getElementById('aiText');
 
-        function resizeCanvas() {
-            const rect = canvasContainer.getBoundingClientRect();
+        // ── Web Audio API Synthesizer ────────────────────────────
+        function getAudioContext() {
+            if (!soundEnabled) return null;
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        }
 
-            if (gameState !== 'playing') {
-                canvas.width = rect.width;
-                canvas.height = rect.height;
+        function playTone(freq, duration, type = 'sine', gainPeak = 0.14, delay = 0, endFreq = null) {
+            const ac = getAudioContext();
+            if (!ac) return;
 
-                ctx.lineCap = 'round';
-                ctx.lineJoin = 'round';
-                ctx.lineWidth = 6;
-                ctx.strokeStyle = '#0f172a';
+            const startAt = ac.currentTime + delay;
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
 
-                fillWhiteBackground();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, startAt);
+            if (endFreq !== null) {
+                osc.frequency.exponentialRampToValueAtTime(endFreq, startAt + duration);
+            }
+
+            gain.gain.setValueAtTime(0.0001, startAt);
+            gain.gain.linearRampToValueAtTime(gainPeak, startAt + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+
+            osc.connect(gain);
+            gain.connect(ac.destination);
+
+            osc.start(startAt);
+            osc.stop(startAt + duration + 0.02);
+        }
+
+        function playStartSound() {
+            playTone(523.25, 0.11, 'triangle', 0.15, 0);
+            playTone(783.99, 0.18, 'triangle', 0.16, 0.08);
+        }
+
+        function playTickSound(urgent) {
+            playTone(urgent ? 1174.66 : 880, 0.055, 'sine', urgent ? 0.14 : 0.09, 0);
+        }
+
+        function playBuzzerSound() {
+            const ac = getAudioContext();
+            if (!ac) return;
+
+            const now = ac.currentTime;
+            const filter = ac.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(680, now);
+
+            const gain = ac.createGain();
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+
+            filter.connect(gain);
+            gain.connect(ac.destination);
+
+            [145, 152].forEach((freq) => {
+                const osc = ac.createOscillator();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(freq, now);
+                osc.connect(filter);
+                osc.start(now);
+                osc.stop(now + 0.38);
+            });
+        }
+
+        function playResultSound(score) {
+            if (score >= 7) {
+                playTone(523.25, 0.14, 'triangle', 0.14, 0);
+                playTone(659.25, 0.14, 'triangle', 0.14, 0.09);
+                playTone(783.99, 0.14, 'triangle', 0.14, 0.18);
+                playTone(1046.5, 0.32, 'triangle', 0.16, 0.27);
+            } else if (score >= 4) {
+                playTone(392.0, 0.15, 'triangle', 0.13, 0);
+                playTone(523.25, 0.24, 'triangle', 0.14, 0.11);
+            } else {
+                playTone(293.66, 0.16, 'triangle', 0.13, 0);
+                playTone(277.18, 0.16, 'triangle', 0.13, 0.15);
+                playTone(261.63, 0.16, 'triangle', 0.13, 0.30);
+                playTone(246.94, 0.36, 'triangle', 0.14, 0.45, 220);
             }
         }
 
+        function updateSoundIcon() {
+            if (soundEnabled) {
+                soundOnIcon.classList.remove('hidden');
+                soundOffIcon.classList.add('hidden');
+            } else {
+                soundOnIcon.classList.add('hidden');
+                soundOffIcon.classList.remove('hidden');
+            }
+        }
+
+        soundToggleBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            localStorage.setItem('sketch_sfx_enabled', String(soundEnabled));
+            updateSoundIcon();
+            if (soundEnabled) {
+                playTickSound(false);
+            }
+        });
+
+        // ── Retina DPI Canvas & Safe Resize ──────────────────────
+        function setupContextStyles() {
+            const dpr = window.devicePixelRatio || 1;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = '#0f172a';
+        }
+
         function fillWhiteBackground() {
+            const dpr = window.devicePixelRatio || 1;
+            ctx.save();
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.restore();
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function resizeCanvas() {
+            const rect = canvasContainer.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+
+            // Never wipe or resize mid-stroke
+            if (gameState === 'playing') return;
+
+            const dpr = window.devicePixelRatio || 1;
+            const targetW = Math.round(rect.width * dpr);
+            const targetH = Math.round(rect.height * dpr);
+
+            if (canvas.width === targetW && canvas.height === targetH) return;
+
+            // Preserve finished sketch if mobile address bar or orientation shifts after round ends
+            if (gameState === 'ended' && canvas.width > 0 && canvas.height > 0) {
+                const snapshot = document.createElement('canvas');
+                snapshot.width = canvas.width;
+                snapshot.height = canvas.height;
+                snapshot.getContext('2d').drawImage(canvas, 0, 0);
+
+                canvas.width = targetW;
+                canvas.height = targetH;
+                setupContextStyles();
+                fillWhiteBackground();
+                ctx.drawImage(snapshot, 0, 0, rect.width, rect.height);
+                return;
+            }
+
+            canvas.width = targetW;
+            canvas.height = targetH;
+            setupContextStyles();
+            fillWhiteBackground();
         }
 
         window.addEventListener('resize', resizeCanvas);
@@ -254,8 +468,8 @@
             const clientY = e.touches ? e.touches[0].clientY : e.clientY;
 
             return {
-                x: (clientX - rect.left) * (canvas.width / rect.width),
-                y: (clientY - rect.top) * (canvas.height / rect.height)
+                x: clientX - rect.left,
+                y: clientY - rect.top
             };
         }
 
@@ -266,6 +480,9 @@
             const { x, y } = getCoordinates(e);
             ctx.beginPath();
             ctx.moveTo(x, y);
+            // Draw tiny stroke immediately so single taps leave visible dots
+            ctx.lineTo(x + 0.1, y + 0.1);
+            ctx.stroke();
         }
 
         function draw(e) {
@@ -292,22 +509,53 @@
         canvas.addEventListener('touchmove', draw, { passive: false });
         canvas.addEventListener('touchend', stopDrawing, { passive: false });
 
+        // ── Fisher-Yates Shuffle Bag ─────────────────────────────
         function pickRandomPrompt() {
-            const index = Math.floor(Math.random() * prompts.length);
-            return prompts[index];
+            if (promptBag.length === 0) {
+                promptBag = [...prompts];
+                for (let i = promptBag.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [promptBag[i], promptBag[j]] = [promptBag[j], promptBag[i]];
+                }
+                if (promptBag.length > 1 && promptBag[promptBag.length - 1] === lastPlayedPrompt) {
+                    const swapIdx = Math.floor(Math.random() * (promptBag.length - 1));
+                    [promptBag[promptBag.length - 1], promptBag[swapIdx]] = [promptBag[swapIdx], promptBag[promptBag.length - 1]];
+                }
+            }
+            const next = promptBag.pop();
+            lastPlayedPrompt = next;
+            return next;
+        }
+
+        function resetTimerStyles() {
+            timerDisplay.textContent = '10.0s';
+            timerDisplay.classList.remove('text-red-500', 'text-amber-500', 'animate-pulse');
+            timerDisplay.classList.add('text-green-500');
+
+            timerBar.style.transform = 'scaleX(1)';
+            timerBar.classList.remove('bg-red-500', 'bg-amber-500');
+            timerBar.classList.add('bg-green-500');
         }
 
         function initGame() {
-            resizeCanvas();
-            currentPrompt = pickRandomPrompt();
-            promptDisplay.textContent = currentPrompt;
-            timeLeft = 10;
-            updateTimerDisplay();
+            if (timerRafId) {
+                cancelAnimationFrame(timerRafId);
+                timerRafId = null;
+            }
 
             gameState = 'initial';
+            resizeCanvas();
+            fillWhiteBackground();
+
+            currentPrompt = pickRandomPrompt();
+            // Hide prompt until Start is pressed so players cannot pre-plan
+            promptDisplay.textContent = '???';
+            resetTimerStyles();
+
             currentRating = null;
-            currentReview = "";
+            currentReview = '';
             ratingIsProvisional = false;
+            lastTickStep = null;
 
             startOverlay.classList.remove('hidden');
             endedOverlay.classList.add('hidden');
@@ -318,40 +566,67 @@
             aiResultContent.classList.add('hidden');
             aiResultContent.classList.remove('flex');
 
-            timerDisplay.classList.remove('text-red-500', 'animate-pulse');
-            timerDisplay.classList.add('text-green-500');
             canvas.classList.add('cursor-crosshair');
             canvas.classList.remove('cursor-not-allowed');
+        }
+
+        function tickTimer(now) {
+            if (gameState !== 'playing') return;
+
+            const elapsed = now - roundStartTime;
+            const remainingMs = Math.max(0, DURATION_MS - elapsed);
+            const remainingSec = remainingMs / 1000;
+
+            timerDisplay.textContent = `${remainingSec.toFixed(1)}s`;
+            timerBar.style.transform = `scaleX(${remainingMs / DURATION_MS})`;
+
+            if (remainingSec <= 3) {
+                timerDisplay.classList.remove('text-green-500', 'text-amber-500');
+                timerDisplay.classList.add('text-red-500', 'animate-pulse');
+                timerBar.classList.remove('bg-green-500', 'bg-amber-500');
+                timerBar.classList.add('bg-red-500');
+
+                const tickStep = remainingSec <= 2 ? Math.ceil(remainingSec * 2) : Math.ceil(remainingSec);
+                if (tickStep > 0 && tickStep !== lastTickStep) {
+                    lastTickStep = tickStep;
+                    playTickSound(remainingSec <= 1.5);
+                }
+            } else if (remainingSec <= 5) {
+                timerDisplay.classList.remove('text-green-500', 'text-red-500');
+                timerDisplay.classList.add('text-amber-500');
+                timerBar.classList.remove('bg-green-500', 'bg-red-500');
+                timerBar.classList.add('bg-amber-500');
+            }
+
+            if (remainingMs <= 0) {
+                timerDisplay.textContent = '0.0s';
+                timerBar.style.transform = 'scaleX(0)';
+                endGame();
+                return;
+            }
+
+            timerRafId = requestAnimationFrame(tickTimer);
         }
 
         function startGame() {
             gameState = 'playing';
             startOverlay.classList.add('hidden');
+            promptDisplay.textContent = currentPrompt;
             fillWhiteBackground();
+            playStartSound();
 
-            timerInterval = setInterval(() => {
-                timeLeft--;
-                updateTimerDisplay();
-
-                if (timeLeft <= 3) {
-                    timerDisplay.classList.remove('text-green-500');
-                    timerDisplay.classList.add('text-red-500', 'animate-pulse');
-                }
-
-                if (timeLeft <= 0) {
-                    endGame();
-                }
-            }, 1000);
-        }
-
-        function updateTimerDisplay() {
-            timerDisplay.textContent = `${timeLeft}s`;
+            roundStartTime = performance.now();
+            timerRafId = requestAnimationFrame(tickTimer);
         }
 
         function endGame() {
-            clearInterval(timerInterval);
+            if (timerRafId) {
+                cancelAnimationFrame(timerRafId);
+                timerRafId = null;
+            }
             gameState = 'ended';
             isDrawing = false;
+            playBuzzerSound();
 
             endedOverlay.classList.remove('hidden');
             canvas.classList.remove('cursor-crosshair');
@@ -363,12 +638,12 @@
         }
 
         function getRatingLabel(score) {
-            if (score >= 9) return "🏆 Legendary masterpiece!";
-            if (score >= 8) return "🌟 Absolutely fantastic!";
-            if (score >= 7) return "🎨 Pretty impressive!";
-            if (score >= 5) return "😎 Not bad, not bad!";
-            if (score >= 3) return "😂 Beautifully questionable!";
-            return "💀 The judge needs a moment...";
+            if (score >= 9) return "Legendary masterpiece!";
+            if (score >= 8) return "Absolutely fantastic!";
+            if (score >= 7) return "Pretty impressive!";
+            if (score >= 5) return "Not bad, not bad!";
+            if (score >= 3) return "Beautifully questionable!";
+            return "The judge needs a moment...";
         }
 
         async function letAIGuess() {
@@ -386,13 +661,12 @@
             currentReview = "";
             ratingIsProvisional = false;
 
-            // Compress image aggressively to avoid Vercel/API payload limits
             const MAX_SIZE = 512;
             const scale = Math.min(MAX_SIZE / canvas.width, MAX_SIZE / canvas.height, 1);
 
             const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = canvas.width * scale;
-            tempCanvas.height = canvas.height * scale;
+            tempCanvas.width = Math.round(canvas.width * scale);
+            tempCanvas.height = Math.round(canvas.height * scale);
             const tCtx = tempCanvas.getContext('2d');
             tCtx.fillStyle = '#ffffff';
             tCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
@@ -415,15 +689,17 @@
 
                 currentRating = Math.round(result.rating * 10) / 10;
                 currentReview = result.commentary;
+                playResultSound(currentRating);
 
             } catch (error) {
                 currentRating = 0;
                 currentReview = `Connection failed! Reason: ${error.message}`;
                 ratingIsProvisional = true;
+                playResultSound(0);
             }
 
             aiScoreValue.textContent = `${currentRating}/10`;
-            aiScoreLabel.textContent = ratingIsProvisional ? "⏳ ERROR" : getRatingLabel(currentRating);
+            aiScoreLabel.textContent = ratingIsProvisional ? "ERROR" : getRatingLabel(currentRating);
             aiText.textContent = currentReview;
 
             aiLoading.classList.add('hidden');
@@ -436,14 +712,67 @@
             aiGuessBtn.classList.remove('opacity-50', 'cursor-not-allowed');
         }
 
-        function roundedBox(ctx, x, y, w, h, radius, color) {
-            ctx.beginPath();
-            ctx.roundRect(x, y, w, h, radius);
-            ctx.fillStyle = color;
-            ctx.fill();
+        // ── Share Card Generation & Web Share API ────────────────
+        function setCardMode(reveal) {
+            revealPromptOnCard = reveal;
+            if (reveal) {
+                cardModeRevealBtn.classList.add('bg-slate-800', 'text-white');
+                cardModeRevealBtn.classList.remove('text-slate-600', 'hover:text-slate-900');
+                cardModeMysteryBtn.classList.remove('bg-slate-800', 'text-white');
+                cardModeMysteryBtn.classList.add('text-slate-600', 'hover:text-slate-900');
+            } else {
+                cardModeMysteryBtn.classList.add('bg-slate-800', 'text-white');
+                cardModeMysteryBtn.classList.remove('text-slate-600', 'hover:text-slate-900');
+                cardModeRevealBtn.classList.remove('bg-slate-800', 'text-white');
+                cardModeRevealBtn.classList.add('text-slate-600', 'hover:text-slate-900');
+            }
         }
 
-        async function downloadCanvas() {
+        cardModeMysteryBtn.addEventListener('click', () => setCardMode(false));
+        cardModeRevealBtn.addEventListener('click', () => setCardMode(true));
+
+        function roundedBox(targetCtx, x, y, w, h, radius, color) {
+            targetCtx.beginPath();
+            targetCtx.roundRect(x, y, w, h, radius);
+            targetCtx.fillStyle = color;
+            targetCtx.fill();
+        }
+
+        function wrapTextLines(targetCtx, text, maxWidth, maxLines) {
+            if (!text) return [];
+            const words = text.trim().split(/\s+/);
+            const lines = [];
+            let currentLine = "";
+
+            for (let i = 0; i < words.length; i++) {
+                const testLine = currentLine ? `${currentLine} ${words[i]}` : words[i];
+                if (targetCtx.measureText(testLine).width <= maxWidth) {
+                    currentLine = testLine;
+                } else {
+                    if (currentLine) lines.push(currentLine);
+                    currentLine = words[i];
+                    if (lines.length === maxLines) {
+                        break;
+                    }
+                }
+            }
+
+            if (currentLine && lines.length < maxLines) {
+                lines.push(currentLine);
+            } else if (lines.length === maxLines && words.length > 0) {
+                let last = lines[maxLines - 1];
+                while (last.length > 3 && targetCtx.measureText(`${last}...`).width > maxWidth) {
+                    last = last.slice(0, -1).trim();
+                }
+                if (!last.endsWith('...')) {
+                    lines[maxLines - 1] = `${last}...`;
+                }
+            }
+
+            return lines;
+        }
+
+        async function buildExportCanvas() {
             if (currentRating === null) {
                 await letAIGuess();
             }
@@ -451,13 +780,13 @@
             const output = document.createElement("canvas");
             const oCtx = output.getContext("2d");
             output.width = 1200;
-            output.height = 1150;
+            output.height = 1280;
 
             oCtx.fillStyle = "#f0fdf4";
             oCtx.fillRect(0, 0, output.width, output.height);
 
             for (let x = 20; x < 1200; x += 40) {
-                for (let y = 20; y < 1150; y += 40) {
+                for (let y = 20; y < 1280; y += 40) {
                     oCtx.fillStyle = "#bbf7d0";
                     oCtx.beginPath();
                     oCtx.arc(x, y, 2, 0, Math.PI * 2);
@@ -465,25 +794,40 @@
                 }
             }
 
-            roundedBox(oCtx, 55, 45, 1090, 1060, 35, "#ffffff");
+            roundedBox(oCtx, 55, 45, 1090, 1190, 35, "#ffffff");
 
             oCtx.textAlign = "center";
             oCtx.fillStyle = "#16a34a";
-            oCtx.font = "900 65px Nunito, sans-serif";
-            oCtx.fillText("GUESS WHAT I DREW?!", 600, 140);
 
-            oCtx.fillStyle = "#64748b";
-            oCtx.font = "700 27px Nunito, sans-serif";
-            oCtx.fillText("⏱️ THE 10-SECOND SKETCH CHALLENGE", 600, 190);
+            if (revealPromptOnCard) {
+                const headerText = `I DREW: ${currentPrompt.toUpperCase()}`;
+                let headerSize = 58;
+                oCtx.font = `900 ${headerSize}px Nunito, sans-serif`;
+                while (oCtx.measureText(headerText).width > 980 && headerSize > 34) {
+                    headerSize -= 2;
+                    oCtx.font = `900 ${headerSize}px Nunito, sans-serif`;
+                }
+                oCtx.fillText(headerText, 600, 138);
 
-            roundedBox(oCtx, 105, 230, 990, 580, 20, "#f8fafc");
+                oCtx.fillStyle = "#64748b";
+                oCtx.font = "700 26px Nunito, sans-serif";
+                oCtx.fillText("DRAWN IN 10 SECONDS. NO UNDO. NO ERASER.", 600, 188);
+            } else {
+                oCtx.font = "900 64px Nunito, sans-serif";
+                oCtx.fillText("GUESS WHAT I DREW?!", 600, 140);
 
+                oCtx.fillStyle = "#64748b";
+                oCtx.font = "700 27px Nunito, sans-serif";
+                oCtx.fillText("THE 10-SECOND SKETCH CHALLENGE", 600, 190);
+            }
+
+            roundedBox(oCtx, 105, 225, 990, 560, 20, "#f8fafc");
             oCtx.strokeStyle = "#e2e8f0";
             oCtx.lineWidth = 4;
-            oCtx.strokeRect(105, 230, 990, 580);
+            oCtx.strokeRect(105, 225, 990, 560);
 
             const padding = 25;
-            const scale = Math.min((990 - padding * 2) / canvas.width, (580 - padding * 2) / canvas.height);
+            const scale = Math.min((990 - padding * 2) / canvas.width, (560 - padding * 2) / canvas.height);
             const drawWidth = canvas.width * scale;
             const drawHeight = canvas.height * scale;
 
@@ -495,38 +839,103 @@
             teCtx.fillRect(0, 0, tempForExport.width, tempForExport.height);
             teCtx.drawImage(canvas, 0, 0);
 
-            oCtx.drawImage(tempForExport, 600 - drawWidth / 2, 520 - drawHeight / 2, drawWidth, drawHeight);
+            oCtx.drawImage(tempForExport, 600 - drawWidth / 2, 505 - drawHeight / 2, drawWidth, drawHeight);
 
-            roundedBox(oCtx, 105, 835, 990, 155, 22, "#eef2ff");
+            // Expanded AI Judge box with score + wrapped commentary
+            roundedBox(oCtx, 105, 810, 990, 285, 22, "#eef2ff");
 
             oCtx.fillStyle = "#6366f1";
-            oCtx.font = "900 27px Nunito, sans-serif";
-            oCtx.fillText(ratingIsProvisional ? "PROVISIONAL SCORE" : "🤖 AI JUDGE RATING", 600, 885);
+            oCtx.font = "900 24px Nunito, sans-serif";
+            oCtx.fillText(ratingIsProvisional ? "PROVISIONAL SCORE" : "AI JUDGE RATING", 600, 855);
 
             oCtx.fillStyle = "#4338ca";
-            oCtx.font = "900 65px Nunito, sans-serif";
-            oCtx.fillText(`${currentRating}/10`, 600, 955);
+            oCtx.font = "900 62px Nunito, sans-serif";
+            oCtx.fillText(`${currentRating}/10`, 600, 922);
+
+            oCtx.fillStyle = "#475569";
+            oCtx.font = "600 24px Nunito, sans-serif";
+            const reviewLines = wrapTextLines(oCtx, `"${currentReview}"`, 910, 3);
+            reviewLines.forEach((line, idx) => {
+                oCtx.fillText(line, 600, 972 + idx * 34);
+            });
 
             oCtx.fillStyle = "#334155";
             oCtx.font = "900 25px Nunito, sans-serif";
-            oCtx.fillText("🎨 Made in 10 seconds. Remembered forever.", 600, 1035);
+            oCtx.fillText("Made in 10 seconds. Remembered forever.", 600, 1152);
 
             oCtx.fillStyle = "#16a34a";
-            oCtx.font = "700 19px Nunito, sans-serif";
-            oCtx.fillText(`Try the challenge yourself: ${window.location.origin}`, 600, 1070);
+            oCtx.font = "700 20px Nunito, sans-serif";
+            oCtx.fillText(`Try the challenge yourself: ${window.location.origin}`, 600, 1188);
 
+            return output;
+        }
+
+        function triggerDownloadFromCanvas(outputCanvas) {
             const link = document.createElement("a");
             link.download = `10-second-masterpiece.png`;
-            link.href = output.toDataURL("image/png");
+            link.href = outputCanvas.toDataURL("image/png");
             link.click();
         }
 
+        async function downloadCanvas() {
+            const output = await buildExportCanvas();
+            triggerDownloadFromCanvas(output);
+        }
+
+        async function shareCanvas() {
+            const output = await buildExportCanvas();
+            output.toBlob(async (blob) => {
+                if (!blob) {
+                    triggerDownloadFromCanvas(output);
+                    return;
+                }
+
+                const file = new File([blob], "10-second-masterpiece.png", { type: "image/png" });
+                const shareData = {
+                    files: [file],
+                    title: "10-Second Sketch Challenge",
+                    text: revealPromptOnCard
+                        ? `I tried drawing "${currentPrompt}" in 10 seconds and scored ${currentRating}/10!`
+                        : `Guess what I drew in 10 seconds! The AI Judge gave it ${currentRating}/10.`
+                };
+
+                try {
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                        await navigator.share(shareData);
+                    } else {
+                        triggerDownloadFromCanvas(output);
+                    }
+                } catch (err) {
+                    if (err && err.name !== 'AbortError') {
+                        triggerDownloadFromCanvas(output);
+                    }
+                }
+            }, "image/png");
+        }
+
+        function detectWebShareSupport() {
+            if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
+                try {
+                    const testFile = new File(["test"], "test.png", { type: "image/png" });
+                    if (navigator.canShare({ files: [testFile] })) {
+                        shareBtn.classList.remove('hidden');
+                        shareBtn.classList.add('flex');
+                    }
+                } catch (_) {
+                    // Keep shareBtn hidden on unsupported browsers
+                }
+            }
+        }
+
         startBtn.addEventListener('click', startGame);
+        shareBtn.addEventListener('click', shareCanvas);
         downloadBtn.addEventListener('click', downloadCanvas);
         aiGuessBtn.addEventListener('click', letAIGuess);
         restartBtn.addEventListener('click', initGame);
 
         window.addEventListener('load', () => {
+            updateSoundIcon();
+            detectWebShareSupport();
             setTimeout(initGame, 100);
         });
     </script>
