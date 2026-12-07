@@ -7,11 +7,72 @@ export const config = {
     },
 };
 
-const CANDIDATE_MODELS = [
+const FALLBACK_VISION_MODELS = [
     'google/gemma-4-26b-a4b-it:free',
-    'google/gemma-4-31b-it:free',
-    'openrouter/free',
+    'nvidia/nemotron-3.5-super-vl:free',
 ];
+
+const MODEL_CACHE_TTL_MS = 10 * 60 * 1000;
+let cachedFreeVisionModels = null;
+let cacheExpiresAt = 0;
+
+function interleaveByProvider(modelIds) {
+    const buckets = new Map();
+    for (const id of modelIds) {
+        const provider = id.split('/')[0] || 'other';
+        if (!buckets.has(provider)) buckets.set(provider, []);
+        buckets.get(provider).push(id);
+    }
+
+    const interleaved = [];
+    let added = true;
+    while (added) {
+        added = false;
+        for (const list of buckets.values()) {
+            if (list.length > 0) {
+                interleaved.push(list.shift());
+                added = true;
+            }
+        }
+    }
+    return interleaved;
+}
+
+async function getFreeVisionModels() {
+    const now = Date.now();
+    if (cachedFreeVisionModels && now < cacheExpiresAt) {
+        return cachedFreeVisionModels;
+    }
+
+    try {
+        const res = await fetch('https://openrouter.ai/api/v1/models', {
+            signal: AbortSignal.timeout(4000),
+        });
+        if (res.ok) {
+            const json = await res.json();
+            const liveVision = (json?.data || [])
+                .filter(
+                    (m) =>
+                        typeof m?.id === 'string' &&
+                        m.id.endsWith(':free') &&
+                        Array.isArray(m?.architecture?.input_modalities) &&
+                        m.architecture.input_modalities.includes('image')
+                )
+                .map((m) => m.id);
+
+            if (liveVision.length > 0) {
+                const ordered = interleaveByProvider(liveVision).slice(0, 4);
+                cachedFreeVisionModels = [...ordered, 'openrouter/free'];
+                cacheExpiresAt = now + MODEL_CACHE_TTL_MS;
+                return cachedFreeVisionModels;
+            }
+        }
+    } catch {
+        // Fall through to static backup list
+    }
+
+    return [...FALLBACK_VISION_MODELS, 'openrouter/free'];
+}
 
 function sanitizePrompt(rawPrompt) {
     if (typeof rawPrompt !== 'string') return '';
@@ -30,10 +91,21 @@ function normalizeBase64Image(rawImage) {
     return stripped;
 }
 
-function parseJudgeJson(rawContent) {
-    if (typeof rawContent !== 'string') return null;
+function extractTextContent(rawContent) {
+    if (typeof rawContent === 'string') return rawContent;
+    if (Array.isArray(rawContent)) {
+        return rawContent
+            .map((part) => (typeof part?.text === 'string' ? part.text : ''))
+            .join('');
+    }
+    return '';
+}
 
-    const cleaned = rawContent
+function parseJudgeJson(rawContent) {
+    const text = extractTextContent(rawContent);
+    if (!text) return null;
+
+    const cleaned = text
         .replace(/<think>[\s\S]*?<\/think>/gi, '')
         .replace(/<\|channel>thought[\s\S]*?<channel\|>/gi, '')
         .replace(/```json/gi, '')
@@ -109,9 +181,16 @@ Return ONLY valid JSON in this exact format:
 
 rating must be a number 0-10 with one decimal. commentary must be a string.`;
 
+    const candidateModels = await getFreeVisionModels();
+    const rateLimitedProviders = new Set();
     const errorLog = [];
 
-    for (const model of CANDIDATE_MODELS) {
+    for (const model of candidateModels) {
+        const provider = model.split('/')[0];
+        if (model !== 'openrouter/free' && rateLimitedProviders.has(provider)) {
+            continue;
+        }
+
         try {
             const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
                 method: 'POST',
@@ -125,7 +204,7 @@ rating must be a number 0-10 with one decimal. commentary must be a string.`;
                 body: JSON.stringify({
                     model,
                     temperature: 0.8,
-                    max_tokens: 300,
+                    max_tokens: 1200,
                     messages: [
                         {
                             role: 'user',
@@ -142,8 +221,11 @@ rating must be a number 0-10 with one decimal. commentary must be a string.`;
             });
 
             if (!response.ok) {
+                if (response.status === 429 && model !== 'openrouter/free') {
+                    rateLimitedProviders.add(provider);
+                }
                 const errText = await response.text();
-                errorLog.push(`${model} (${response.status}): ${errText.slice(0, 90)}`);
+                errorLog.push(`${model} (${response.status}): ${errText.slice(0, 80)}`);
                 continue;
             }
 
@@ -155,7 +237,7 @@ rating must be a number 0-10 with one decimal. commentary must be a string.`;
                 return res.status(200).json(parsed);
             }
 
-            errorLog.push(`${model} (bad JSON): ${String(content).slice(0, 70)}`);
+            errorLog.push(`${model} (unparseable): ${String(content).slice(0, 70)}`);
         } catch (err) {
             errorLog.push(`${model} (${err.name || 'Error'}): ${err.message}`);
         }
