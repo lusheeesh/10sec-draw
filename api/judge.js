@@ -8,9 +8,9 @@ export const config = {
 };
 
 const CANDIDATE_MODELS = [
-    'openrouter/free',
-    'google/gemma-4-31b-it:free',
     'google/gemma-4-26b-a4b-it:free',
+    'google/gemma-4-31b-it:free',
+    'openrouter/free',
 ];
 
 function sanitizePrompt(rawPrompt) {
@@ -35,6 +35,7 @@ function parseJudgeJson(rawContent) {
 
     const cleaned = rawContent
         .replace(/<think>[\s\S]*?<\/think>/gi, '')
+        .replace(/<\|channel>thought[\s\S]*?<channel\|>/gi, '')
         .replace(/```json/gi, '')
         .replace(/```/g, '')
         .trim();
@@ -114,7 +115,7 @@ rating must be a number 0-10 with one decimal. commentary must be a string.`;
         try {
             const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
                 method: 'POST',
-                signal: AbortSignal.timeout(10000),
+                signal: AbortSignal.timeout(15000),
                 headers: {
                     'Authorization': `Bearer ${apiKey}`,
                     'Content-Type': 'application/json',
@@ -142,7 +143,7 @@ rating must be a number 0-10 with one decimal. commentary must be a string.`;
 
             if (!response.ok) {
                 const errText = await response.text();
-                errorLog.push(`${model} (${response.status}): ${errText.slice(0, 100)}`);
+                errorLog.push(`${model} (${response.status}): ${errText.slice(0, 90)}`);
                 continue;
             }
 
@@ -154,7 +155,7 @@ rating must be a number 0-10 with one decimal. commentary must be a string.`;
                 return res.status(200).json(parsed);
             }
 
-            errorLog.push(`${model} (bad JSON): ${String(content).slice(0, 80)}`);
+            errorLog.push(`${model} (bad JSON): ${String(content).slice(0, 70)}`);
         } catch (err) {
             errorLog.push(`${model} (${err.name || 'Error'}): ${err.message}`);
         }
@@ -162,6 +163,6 @@ rating must be a number 0-10 with one decimal. commentary must be a string.`;
 
     console.error('[api/judge] All models failed:', errorLog.join(' | '));
     return res.status(503).json({
-        error: `AI Judge unavailable (${errorLog[0] || 'unknown error'}). Try again in a few seconds!`,
+        error: `AI Judge unavailable: ${errorLog.join(' | ')}`,
     });
 }
